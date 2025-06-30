@@ -1,14 +1,24 @@
+<?php
+/**
+ * Queues index view  –  shows all queues as large blue buttons.
+ *
+ * Expected variables:
+ * @var \Cake\Collection\CollectionInterface|\App\Model\Entity\Queue[] $queues
+ */
+?>
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Queues</title>
+
+    <!-- Bootstrap 4 -->
     <link href="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/css/bootstrap.min.css" rel="stylesheet">
+
     <style>
-        body {
-            background: #fff;
-        }
+        body { background: #fff; }
+
         .main-title {
             text-align: center;
             font-size: 2rem;
@@ -29,6 +39,7 @@
             justify-content: center;
             box-shadow: 0 2px 8px rgba(0,0,0,0.04);
             transition: background 0.25s, box-shadow 0.2s, transform 0.15s;
+            text-decoration: none;        /* remove underline for <a> */
         }
         .queue-btn:hover {
             background-color: #0056b3;
@@ -36,9 +47,8 @@
             box-shadow: 0 6px 24px rgba(0,123,255,0.20);
             transform: translateY(-2px) scale(1.02);
         }
-        .queue-btn:active {
-            transform: scale(0.98);
-        }
+        .queue-btn:active { transform: scale(0.98); }
+
         .queue-col {
             display: flex;
             justify-content: center;
@@ -46,9 +56,7 @@
             margin-bottom: 30px;
         }
         @media (max-width: 768px) {
-            .queue-col {
-                margin-bottom: 16px;
-            }
+            .queue-col { margin-bottom: 16px; }
         }
     </style>
 </head>
@@ -59,24 +67,16 @@
 
     <div class="row justify-content-center">
         <?php foreach ($queues as $queue): ?>
-            <div class="col-md-4 col-12 mb-4 d-flex justify-content-center">
-                <button class="queue-btn btn btn-primary btn-lg w-100"
-                        data-id="<?= h($queue->id) ?>">
+            <div class="col-md-4 col-12 mb-4 d-flex justify-content-center queue-col">
+                <!-- link directly to the single-queue page -->
+               <a href="<?= $this->Url->build(['controller' => 'Queues', 'action' => 'view', $queue->id]) ?>"
+                   class="queue-btn btn btn-primary btn-lg w-100">
                     <?= h($queue->name) ?>
-                </button>
+                </a>
             </div>
         <?php endforeach; ?>
     </div>
 </div>
 
-<script src="https://code.jquery.com/jquery-3.6.4.min.js"></script>
-<script>
-$('.queue-btn').on('click', function () {
-    const id   = $(this).data('id');
-    const name = $(this).text().trim();
-    // TODO: redirect or open modal using the id/name
-    console.log('Selected queue:', id, name);
-});
-</script>
 </body>
 </html>

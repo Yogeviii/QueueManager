@@ -9,57 +9,28 @@
     </title>
     <?= $this->Html->meta('icon') ?>
 
-    <?= $this->Html->css(['normalize.min', 'milligram.min', 'fonts', 'cake']) ?>
+    <link href="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;700&display=swap" rel="stylesheet">
+
+    <link href="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/css/bootstrap.min.css" rel="stylesheet">
+    <?= $this->Html->css(['cake']) // Kept 'cake.css', removed others to prevent conflicts ?>
+
     <style>
-        html, body {
-            width: 100%;
-            height: 100%;
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-        .btn-blue {
-            background: #007bff;
-            color: #fff;
-            border: none;
-            padding: 10px 20px;
-            border-radius: 4px;
-            cursor: pointer;
-            text-decoration: none;
-            display: inline-block;
-        }
-        .btn-blue:hover {
-            background: #0056b3;
-            color: #fff;
-        }
+        /* 2. Remove the conflicting .container style from here */
         .top-nav {
-            width: 100%;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 2rem 3rem 1rem 3rem;
-            box-sizing: border-box;
+            background: #fff;
+            border-bottom: 1px solid #dee2e6;
+            padding: 0.5rem 1rem;
         }
         .top-nav-title a {
-            font-size: 2.2rem;
+            font-size: 1.5rem;
             font-weight: bold;
-            color: #404041;
-            text-decoration: none;
+            color: #333;
         }
-        .top-nav-title img {
-            height: 40px;
-            vertical-align: middle;
-            margin-right: 10px;
-        }
-        .main {
-            width: 100%;
-            min-height: 100vh;
-        }
-        .container {
-            width: 100%;
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
+        main {
+            padding-top: 20px;
         }
     </style>
 
@@ -70,7 +41,10 @@
 <body>
     <nav class="top-nav">
         <div class="top-nav-title">
-            <a href="<?= $this->Url->build('/') ?>"><span>Queue manager</span></a>
+            <a href="<?= $this->Url->build('/queues') ?>"><span>Queue manager</span></a>
+        </div>
+        <div>
+            <?= $this->Html->link('Logout', ['controller' => 'Users', 'action' => 'logout'], ['class' => 'btn btn-secondary']) ?>
         </div>
     </nav>
     <main class="main">

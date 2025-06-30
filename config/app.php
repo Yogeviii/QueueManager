@@ -16,7 +16,7 @@ return [
      * Development Mode:
      * true: Errors and warnings shown.
      */
-    'debug' => filter_var(env('DEBUG', false), FILTER_VALIDATE_BOOLEAN),
+    'debug' => true,
 
     /*
      * Configure basic information about the application.
@@ -94,12 +94,30 @@ return [
     /*
      * Configure the cache adapters.
      */
-    'Cache' => [
-        'default' => [
-            'className' => FileEngine::class,
-            'path' => CACHE,
-            'url' => env('CACHE_DEFAULT_URL', null),
-        ],
+   'Cache' => [
+    'default' => [
+        'className' => 'File',
+        'path' => CACHE,
+        'url' => env('CACHE_DEFAULT_URL', null),
+    ],  
+
+        '_cake_core_' => [ // <-- THIS IS THE MISSING BLOCK
+        'className' => 'File',
+        'prefix' => 'myapp_cake_core_',
+        'path' => CACHE . 'persistent/',
+        'serialize' => true,
+        'duration' => '+1 years',
+        'url' => env('CACHE_CAKECORE_URL', null),
+    ],
+
+        '_cake_model_' => [
+        'className' => 'File',
+        'prefix' => 'myapp_cake_model_',
+        'path' => CACHE . 'models/',
+        'serialize' => true,
+        'duration' => '+1 years',
+        'url' => env('CACHE_CAKEMODEL_URL', null),
+    ],
 
         /*
          * Configure the cache used for general framework caching.
@@ -410,7 +428,7 @@ return [
      * To use database sessions, load the SQL file located at config/schema/sessions.sql
      */
     'Session' => [
-        'defaults' => 'php',
+        'defaults' => 'cake',
     ],
 
     /**
