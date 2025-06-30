@@ -15,14 +15,13 @@ use Cake\ORM\Locator\TableLocator;
 use Cake\Routing\Middleware\AssetMiddleware;
 use Cake\Routing\Middleware\RoutingMiddleware;
 
-// --- ADD THESE ---
 use Authentication\AuthenticationService;
 use Authentication\AuthenticationServiceInterface;
 use Authentication\Middleware\AuthenticationMiddleware;
-use Authentication\AuthenticationServiceProviderInterface; // <-- ADD THIS
+use Authentication\AuthenticationServiceProviderInterface;
+use Authentication\Identifier\IdentifierInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
-// --- AND IMPLEMENT THE INTERFACE HERE ---
 class Application extends BaseApplication implements AuthenticationServiceProviderInterface
 {
     public function bootstrap(): void
@@ -30,60 +29,61 @@ class Application extends BaseApplication implements AuthenticationServiceProvid
         parent::bootstrap();
 
         if (PHP_SAPI !== 'cli') {
-            FactoryLocator::add(
-                'Table',
-                (new TableLocator())->allowFallbackClass(false)
-            );
+            FactoryLocator::add('Table', (new TableLocator())->allowFallbackClass(false));
         }
-        $this->addPlugin('DebugKit');
+
         $this->addPlugin('Authentication');
+        $this->addPlugin('DebugKit');               // keep at the end in dev
     }
 
+    /** -----------------------------------------------------------------
+     *  Middleware: Router → Authentication → (optionally) CSRF
+     *  ----------------------------------------------------------------- */
     public function middleware(MiddlewareQueue $middlewareQueue): MiddlewareQueue
     {
-        $middlewareQueue
+        return $middlewareQueue
             ->add(new ErrorHandlerMiddleware(Configure::read('Error'), $this))
             ->add(new AssetMiddleware(['cacheTime' => Configure::read('Asset.cacheTime')]))
-            ->add(new BodyParserMiddleware());
+            ->add(new BodyParserMiddleware())
 
-        // Add the AuthenticationMiddleware right after BodyParser
-        $middlewareQueue->add(new AuthenticationMiddleware($this));
-
-        // Add Routing and CSRF Middleware after Authentication
-        $middlewareQueue
+            // Router FIRST …
             ->add(new RoutingMiddleware($this))
-            ->add(new CsrfProtectionMiddleware(['httponly' => true]));
 
-        return $middlewareQueue;
+            // … Authentication SECOND
+            ->add(new AuthenticationMiddleware($this))
+
+            ->add(new CsrfProtectionMiddleware(['httponly' => true]));
     }
 
     public function services(ContainerInterface $container): void
     {
+        // empty on purpose
     }
 
- public function getAuthenticationService(ServerRequestInterface $request): AuthenticationServiceInterface
-{
-    $authenticationService = new AuthenticationService([
-        // This is the only required config: where to redirect unauthenticated users
-        'unauthenticatedRedirect' => '/users/login',
+    /** -----------------------------------------------------------------
+     *  Authentication service – maps “name” to username everywhere
+     *  ----------------------------------------------------------------- */
+  public function getAuthenticationService(
+    ServerRequestInterface $request
+): AuthenticationServiceInterface {
+
+    $service = new AuthenticationService([
+        'unauthenticatedRedirect' => ['controller' => 'Users', 'action' => 'login'],
+        'queryParam'              => 'redirect',
     ]);
 
-    // Load the simplest password identifier
-    $authenticationService->loadIdentifier('Authentication.Password', [
-        'fields' => [
-            'username' => 'name',
-            'password' => 'password',
-        ]
-    ]);
+    $fields = [
+        IdentifierInterface::CREDENTIAL_USERNAME => 'name',
+        IdentifierInterface::CREDENTIAL_PASSWORD => 'password',
+    ];
 
-    // Load the simplest session authenticator
-    $authenticationService->loadAuthenticator('Authentication.Session');
-    
-    // Load the simplest form authenticator
-    $authenticationService->loadAuthenticator('Authentication.Form', [
-        'loginUrl' => '/users/login',
-    ]);
+    $service->loadIdentifier('Authentication.Password', compact('fields'));
+    $service->loadAuthenticator('Authentication.Session');
+   $service->loadAuthenticator('Authentication.Form', [
+    'fields'   => $fields,
+    'loginUrl' => '/cakePhp/myFirstPhpCake/',                           // ← just the root path
+]);
 
-    return $authenticationService;
+    return $service;
 }
 }
