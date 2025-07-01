@@ -21,7 +21,7 @@ class UsersTable extends Table
         $this->setPrimaryKey('id');
 
         // If you add created/modified columns to your table, uncomment this
-        // $this->addBehavior('Timestamp');
+        $this->addBehavior('Timestamp');
     }
 
     /**

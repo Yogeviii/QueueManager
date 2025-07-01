@@ -21,6 +21,7 @@ class QueuesController extends AppController
     {
         parent::initialize();
         $this->Queues = $this->fetchTable('Queues');
+        $this->loadComponent('Authentication.Authentication');
     }
 
     public function index(): void
@@ -59,10 +60,23 @@ class QueuesController extends AppController
     public function book(int $reservationId): void
     {
         $reservationsTable = $this->fetchTable('Reservation');
-        $reservation = $reservationsTable->get($reservationId, ['contain' => ['Queues']]);
+        $reservation = $reservationsTable->get(
+            $reservationId,
+            ['contain' => ['Queues']]
+        );
 
-        if ($this->getRequest()->is(['post', 'put'])) {
+        if ($this->request->is(['post', 'put'])) {
+
+        
+            $userId = $this->Authentication
+                        ->getIdentity()         
+                        ->get('id');           
+
+      
             $reservation->isOccupied = true;
+            $reservation->userId     = $userId;  
+
+    
             if ($reservationsTable->save($reservation)) {
                 $this->Flash->success('ההזמנה נקבעה בהצלחה!');
                 $this->set(compact('reservation'));
@@ -71,7 +85,7 @@ class QueuesController extends AppController
             }
             $this->Flash->error('לא ניתן היה לקבוע את ההזמנה. אנא נסה שוב.');
         }
-        
+
         $this->set(compact('reservation'));
     }
 

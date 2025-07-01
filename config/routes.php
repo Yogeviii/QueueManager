@@ -54,8 +54,10 @@ return function (RouteBuilder $routes): void {
     $builder->setExtensions(['json']);   //  <<––– ADD THIS LINE
     $builder->connect('/', ['controller' => 'Users', 'action' => 'login']);
     $builder->connect('/queues', ['controller' => 'Queues', 'action' => 'index']);
-    
-    $builder->connect('/reservations', ['controller' => 'Reservations', 'action' => 'index']);
+   $builder->connect(
+    '/reservations',
+    ['controller' => 'Reservation', 'action' => 'index']
+);
     $builder->connect('/pages/*', 'Pages::display');
     $builder->fallbacks();
 });

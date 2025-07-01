@@ -30,17 +30,26 @@
     .submit{
         text-align: center;
     }
+     .login-form fieldset {
+        direction: rtl;   
+        text-align: center;   /* places label on the right of its block */
+    }
+
+    /* 2) force label text to line-up on the right edge */
+    .login-form fieldset label {
+        text-align: right;
+        display: block;      /* keeps Bootstrap form-control spacing */
+    }
 </style>
 
 <div class="login-wrapper">
     <div class="row justify-content-center w-100">
         <div class="col-md-6 col-lg-5">
-            <div dir="rtl" class="login-form">
+            <div class="login-form">
                 <?= $this->Flash->render() ?>
                 <h3 style="text-align: center; font-weight:700; margin-bottom:30px"><?= __('כניסה') ?></h3>
                 <?= $this->Form->create() ?>
                 <fieldset>
-                    <legend><?= __('אנא הכנס שם וסיסמה') ?></legend>
                     <?= $this->Form->control('name', [
                         'required' => true,
                         'label' => __('שם'),
@@ -55,7 +64,10 @@
                 <?= $this->Form->submit(__('התחבר'), ['class' => 'btn btn-danger mt-3']) ?>
                 <?= $this->Form->end() ?>
                 <hr>
+                <div style="text-align: right; margin-top: 20px;">
+                    
                 <?= $this->Html->link(__('הרשמה למשתמש חדש'), ['action' => 'add']) ?>
+                </div>
             </div>
         </div>
     </div>

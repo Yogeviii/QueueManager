@@ -1,209 +1,216 @@
-
 <?php
 /**
- * @var \App\Model\Entity\Queue $queue The queue entity
- * @var \App\View\AppView $this
- * @var \DateTime $dateToDisplay Date object passed from the controller
+ * templates/Queues/view.php
+ *
+ * @var \App\Model\Entity\Queue $queue
+ * @var \DateTime               $dateToDisplay
+ * @var \App\View\AppView       $this
  */
 
-// --- 1. DATA PREPARATION ---
+/* --- group reservations by date --- */
 $reservationsByDate = [];
-if (!empty($queue->reservation)) {
-    foreach ($queue->reservation as $reservation) {
-        $dateStr = $reservation->date->toDateString(); // Format: YYYY-MM-DD
-        $reservationsByDate[$dateStr][] = $reservation;
-    }
+foreach ($queue->reservation ?? [] as $r) {
+    $reservationsByDate[$r->date->toDateString()][] = $r;
 }
 
-// --- 2. CALCULATE DATES FOR CALENDAR AND NAVIGATION (uses $dateToDisplay from controller) ---
-$month = $dateToDisplay->format('m');
-$year = $dateToDisplay->format('Y');
+/* --- calendar helpers --- */
+$month  = $dateToDisplay->format('m');
+$year   = $dateToDisplay->format('Y');
 
-$firstDayOfMonth = new DateTime("{$year}-{$month}-01");
-$daysInMonth = $firstDayOfMonth->format('t');
-$dayOfWeekOfFirst = $firstDayOfMonth->format('w'); // 0 (for Sunday) through 6 (for Saturday)
+$first  = new DateTime("$year-$month-01");
+$daysIn = (int)$first->format('t');
+$offset = (int)$first->format('w');          // 0-6  Sun-Sat
+$prev   = (clone $first)->modify('-1 month');
+$next   = (clone $first)->modify('+1 month');
 
-// Calculate previous and next month for navigation links
-$prevMonthDate = (clone $firstDayOfMonth)->modify('-1 month');
-$nextMonthDate = (clone $firstDayOfMonth)->modify('+1 month');
-
-// Use correct Hebrew day names for RTL layout
-$daysOfWeek = ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש'];
+$daysOfWeek = ['א','ב','ג','ד','ה','ו','ש']; // RTL order
 ?>
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Queue: <?= h($queue->name) ?></title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title><?= h($queue->name) ?> – בחירת תור</title>
 
-    <link href="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.3/css/all.min.css">
-    <style>
-        body { background-color: #f4f7f6; }
-        .queue-details { margin-top: 20px; }
-        .queue-title { font-size: 2.5rem; font-weight: 700; color: #333; }
-        .calendar-container { max-width: 500px; margin: auto; background: #fff; padding: 20px; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
-        .calendar-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
-        .calendar-header h3 { margin: 0; }
-        .calendar-nav a { color: #007bff; text-decoration: none; font-size: 1.2rem; padding: 0 10px; }
-        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; }
-        .calendar-day-name { font-weight: bold; text-align: center; color: #aaa; font-size: 0.8em; }
-        .calendar-day { display: flex; justify-content: center; align-items: center; height: 40px; width: 40px; text-align: center; border-radius: 50%; margin: auto; }
-        .calendar-day.disabled { color: #ccc; }
-        .calendar-day.available a { display: flex; justify-content: center; align-items: center; width: 100%; height: 100%; color: #fff; background: #007bff; border-radius: 50%; text-decoration: none; transition: background-color 0.2s; }
-        .calendar-day.available a:hover { background: #0056b3; }
-        .calendar-day.empty { background: transparent; }
-        .time-slots h4 { margin-bottom: 15px; }
+<link rel="stylesheet"
+      href="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/css/bootstrap.min.css">
+<link rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.3/css/all.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;700&display=swap"
+      rel="stylesheet">
 
-        /* --- NEW: STYLE FOR ACTIVE TIME SLOT --- */
-        .list-group-item.time-slot-btn.active {
-            background-color: #28a745;
-            border-color: #1e7e34;
-            color: #fff;
-            z-index: 2;
-        }
-    </style>
+<style>
+/* ===== global ===== */
+body{font-family:'Heebo',sans-serif;background:#f7f9fc;}
+
+/* ===== hero / stepper ===== */
+.hero-bg{text-align:center;color:#133c55;padding:40px 0 60px;}
+.hero-bg h1{font-weight:700;margin-bottom:8px;}
+.stepper{display:flex;justify-content:center;align-items:center;margin:30px 0;gap:56px;padding:0;}
+.stepper li{list-style:none;display:flex;align-items:center;position:relative;}
+.stepper li:not(:last-child)::after{content:'';position:absolute;inset-inline-end:-56px;top:50%;
+    width:56px;height:2px;background:#0d3c7d;transform:translateY(-50%);}
+.stepper .circle{width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-weight:700;font-size:1.25rem;border:2px solid #0d3c7d;color:#0d3c7d;background:#fff;}
+.stepper .active .circle{background:#0d3c7d;color:#fff;}
+.stepper .done   .circle{background:#fff;color:#0d3c7d;}
+.stepper .todo   .circle{border-color:#ced4da;color:#ced4da;}
+.stepper .todo+li::after{background:#ced4da;}
+
+/* ===== calendar ===== */
+.card-wrapper{background:#fff;border-radius:12px;padding:24px;box-shadow:0 6px 24px rgba(0,0,0,.08);}
+.calendar-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;}
+.calendar-nav a{color:#0d6efd;font-size:1.4rem;text-decoration:none;padding:0 6px;}
+.calendar-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:10px;}
+.calendar-day-name{font-weight:700;text-align:center;color:#6c757d;font-size:.8rem;}
+.calendar-day{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;margin:auto;}
+.calendar-day.available a{display:flex;width:100%;height:100%;align-items:center;justify-content:center;border-radius:50%;
+    background:#0d6efd;color:#fff;text-decoration:none;transition:.2s;}
+.calendar-day.available a:hover{background:#0b5ed7;}
+.calendar-day.disabled{color:#ced4da;}
+.calendar-day.empty{background:transparent;}
+
+
+.time-slot-btn{
+    text-align:center;
+}
+/* ===== slots ===== */
+.time-slots h4{margin:0 0 12px;font-size:1.1rem; text-align:right;}
+.time-slot-btn{cursor:pointer;}
+.time-slot-btn.active,
+.time-slot-btn.active:hover,
+.time-slot-btn.active:focus{
+    background:#28a745 !important;border-color:#1e7e34 !important;color:#fff !important; text-align:center;
+}
+
+/* ===== action button ===== */
+#book-appointment-btn[disabled]{opacity:.5;cursor:not-allowed;}
+</style>
 </head>
+
 <body>
 
-<div class="container mt-4">
-    <div class="queue-details">
-        <h1 class="queue-title text-center"><?= h($queue->name) ?></h1>
-        <hr>
+<section class="hero-bg">
+    <h1><?= h($queue->name) ?></h1>
+    <div class="subtitle">בחר תאריך ושעה פנויים</div>
+    <ul class="stepper">
+        <li class="step done"><span class="circle">1</span></li>
+        <li class="step active"><span class="circle">2</span></li>
+        <li class="step todo"><span class="circle">3</span></li>
+    </ul>
+</section>
 
-        <div class="row">
-            <div class="col-lg-7">
-                <div class="calendar-container">
-                    <div class="calendar-header">
-                        <div class="calendar-nav">
-                             <?= $this->Html->link('<i class="fas fa-chevron-right"></i>', ['action' => 'view', $queue->id, '?' => ['month' => $nextMonthDate->format('m'), 'year' => $nextMonthDate->format('Y')]], ['escape' => false]) ?>
+<div class="container">
+
+    <div class="row">
+        <!-- calendar -->
+        <div class="col-lg-6 mb-4">
+            <div class="card-wrapper">
+                <div class="calendar-header">
+                    <?= $this->Html->link('<i class="fas fa-chevron-right"></i>',
+                        ['action'=>'view',$queue->id,'?'=>['month'=>$next->format('m'),'year'=>$next->format('Y')]],
+                        ['escape'=>false]) ?>
+                    <h3 class="m-0"><?= $first->format('F Y') ?></h3>
+                    <?= $this->Html->link('<i class="fas fa-chevron-left"></i>',
+                        ['action'=>'view',$queue->id,'?'=>['month'=>$prev->format('m'),'year'=>$prev->format('Y')]],
+                        ['escape'=>false]) ?>
+                </div>
+
+                <div class="calendar-grid">
+                    <?php foreach ($daysOfWeek as $d): ?>
+                        <div class="calendar-day-name"><?= $d ?></div>
+                    <?php endforeach; ?>
+
+                    <?php for($i=0;$i<$offset;$i++): ?>
+                        <div class="calendar-day empty"></div>
+                    <?php endfor; ?>
+
+                    <?php for($d=1;$d<=$daysIn;$d++):
+                        $dateStr="$year-$month-".str_pad($d,2,'0',STR_PAD_LEFT);
+                        $has = isset($reservationsByDate[$dateStr]);
+                    ?>
+                        <div class="calendar-day <?= $has?'available':'disabled' ?>">
+                            <?php if($has): ?>
+                                <a href="#" class="date-link" data-target="#slots-<?= $dateStr ?>"><?= $d ?></a>
+                            <?php else: ?><span><?= $d ?></span><?php endif; ?>
                         </div>
-                        <h3><?= $firstDayOfMonth->format('F Y') ?></h3>
-                        <div class="calendar-nav">
-                            <?= $this->Html->link('<i class="fas fa-chevron-left"></i>', ['action' => 'view', $queue->id, '?' => ['month' => $prevMonthDate->format('m'), 'year' => $prevMonthDate->format('Y')]], ['escape' => false]) ?>
-                        </div>
-                    </div>
-                    <div class="calendar-grid">
-                        <?php foreach ($daysOfWeek as $day): ?>
-                            <div class="calendar-day-name"><?= $day ?></div>
-                        <?php endforeach; ?>
-                        <?php for ($i = 0; $i < $dayOfWeekOfFirst; $i++): ?>
-                            <div class="calendar-day empty"></div>
-                        <?php endfor; ?>
-                        <?php for ($day = 1; $day <= $daysInMonth; $day++):
-                            $currentDateStr = "{$year}-{$month}-" . str_pad((string)$day, 2, '0', STR_PAD_LEFT);
-                            $isAvailable = isset($reservationsByDate[$currentDateStr]);
-                        ?>
-                            <div class="calendar-day <?= $isAvailable ? 'available' : 'disabled' ?>">
-                                <?php if ($isAvailable): ?>
-                                    <a href="#" class="date-link" data-target="#slots-<?= $currentDateStr ?>"><?= $day ?></a>
-                                <?php else: ?>
-                                    <span><?= $day ?></span>
-                                <?php endif; ?>
-                            </div>
-                        <?php endfor; ?>
-                    </div>
+                    <?php endfor; ?>
                 </div>
             </div>
+        </div>
 
-            <div class="col-lg-5">
-                <?php foreach ($reservationsByDate as $date => $reservations): ?>
-                    <div class="time-slots" id="slots-<?= $date ?>" style="display:none;">
-                        <h4>פגישות פנויות ל-<?= h($date) ?></h4>
-                        <div class="list-group">
-                            <?php foreach ($reservations as $slot): ?>
-                                <button type="button" class="list-group-item list-group-item-action time-slot-btn" data-reservation-id="<?= $slot->id ?>">
-                                    <?= $slot->start->format('H:i') ?> - <?= $slot->end->format('H:i') ?>
-                                </button>
-                            <?php endforeach; ?>
-                        </div>
+        <!-- time slots -->
+        <div class="col-lg-6">
+            <?php foreach ($reservationsByDate as $date => $list): ?>
+                <div class="time-slots" id="slots-<?= $date ?>" style="display:none;">
+                    <h4>פגישות פנויות ל-<?= h($date) ?></h4>
+                    <div class="list-group">
+                        <?php foreach ($list as $slot): ?>
+                            <button type="button"
+                                    class="list-group-item list-group-item-action time-slot-btn"
+                                    data-reservation-id="<?= $slot->id ?>">
+                                <?= $slot->start->format('H:i') ?> – <?= $slot->end->format('H:i') ?>
+                            </button>
+                        <?php endforeach; ?>
                     </div>
-                <?php endforeach; ?>
-            </div>
+                </div>
+            <?php endforeach; ?>
         </div>
-        
-        <hr class="mt-4">
-        <div class="text-center">
-            <a href="#" id="book-appointment-btn" class="btn btn-primary btn-lg" disabled>קבע הזמנה</a>
-        </div>
-        <div class="text-center" style="margin-top: 20px;">
-            <?= $this->Html->link('חזרה לכל התורים', ['action' => 'index'], ['class' => 'btn btn-secondary']) ?>
-        </div>
+    </div>
+
+    <hr>
+    <div class="text-center">
+        <!-- REAL button – native disabled -->
+        <button id="book-appointment-btn" type="button" class="btn btn-primary btn-lg" disabled>
+            קבע הזמנה
+        </button>
+    </div>
+    <div class="text-center mt-3">
+        <?= $this->Html->link('חזרה לכל התורים',['action'=>'index'],['class'=>'btn btn-secondary']) ?>
     </div>
 </div>
 
 <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
 <script>
-$(document).ready(function() {
-    // Show time slots when a date is clicked
-    $('.date-link').on('click', function(e) {
-        e.preventDefault();
-        var targetId = $(this).data('target');
+$(function(){
 
-        // Reset everything when a new date is clicked
+    /* pick a date → show its slots */
+    $('.date-link').on('click',function(e){
+        e.preventDefault();
         $('.time-slots').hide();
         $('.time-slot-btn').removeClass('active');
-        $('#book-appointment-btn').prop('disabled', true).data('url', '#'); // Reset button
-        
-        $(targetId).show();
+        $('#book-appointment-btn').prop('disabled',true).data('url',null);
+
+        $($(this).data('target')).show();
     });
 
-    // Handle clicking a time slot
-    $('.time-slot-btn').on('click', function() {
-        // 1. Manage active state for visual feedback
+    /* pick a slot */
+    $('.time-slot-btn').on('click',function(){
         $('.time-slot-btn').removeClass('active');
         $(this).addClass('active');
 
-        // 2. Get the reservation ID from the clicked button
-        var reservationId = $(this).data('reservation-id');
+        const id  = $(this).data('reservation-id');
+        const url = '<?= $this->Url->build(['action'=>'book']) ?>/' + id;
 
-        // 3. Build the URL for the booking action
-        var bookingUrl = '<?= $this->Url->build(['action' => 'book']) ?>/' + reservationId;
-
-        // 4. Update the "Book" button's data and enable it
         $('#book-appointment-btn')
-            .data('url', bookingUrl)
-            .prop('disabled', false);
+            .data('url', url)
+            .prop('disabled', false);   // works on <button>
     });
-    
-    // Handle the final booking click
-    $('#book-appointment-btn').on('click', function(e) {
+
+    /* submit booking */
+    $('#book-appointment-btn').on('click',function(e){
         e.preventDefault();
-        var bookBtn = $(this);
-        if (bookBtn.prop('disabled')) {
-            return;
-        }
-        
-        // Create a temporary form to submit via POST for security
-        var form = $('<form>', {
-            'method': 'POST',
-            'action': bookBtn.data('url')
-        }).append(
-            $('<input>', {
-                'type': 'hidden',
-                'name': '_method',
-                'value': 'POST'
-            })
-        );
+        const url = $(this).data('url');
+        if(!url || $(this).prop('disabled')) return;
 
-        // Add CSRF token if it exists on the page (highly recommended)
-        <?php
-        $token = $this->request->getAttribute('csrfToken');
-        if ($token) : ?>
-            form.append($('<input>', {
-                'type': 'hidden',
-                'name': '_csrfToken',
-                'value': '<?= $token ?>'
-            }));
+        const form = $('<form>',{method:'POST',action:url});
+        <?php if($token=$this->request->getAttribute('csrfToken')): ?>
+        form.append($('<input>',{type:'hidden',name:'_csrfToken',value:'<?= $token ?>'}));
         <?php endif; ?>
-
-        $('body').append(form);
-        form.submit();
+        $('body').append(form); form.submit();
     });
+
 });
 </script>
-
 </body>
 </html>
-```

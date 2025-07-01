@@ -14,7 +14,7 @@ use Cake\Http\MiddlewareQueue;
 use Cake\ORM\Locator\TableLocator;
 use Cake\Routing\Middleware\AssetMiddleware;
 use Cake\Routing\Middleware\RoutingMiddleware;
-
+use Cake\Routing\Router;   // add at top of file
 use Authentication\AuthenticationService;
 use Authentication\AuthenticationServiceInterface;
 use Authentication\Middleware\AuthenticationMiddleware;
@@ -28,17 +28,38 @@ class Application extends BaseApplication implements AuthenticationServiceProvid
     {
         parent::bootstrap();
 
+        // ADDED: Load command-line specific plugins.
+        if (PHP_SAPI === 'cli') {
+            $this->bootstrapCli();
+        }
+
         if (PHP_SAPI !== 'cli') {
             FactoryLocator::add('Table', (new TableLocator())->allowFallbackClass(false));
         }
 
         $this->addPlugin('Authentication');
-        $this->addPlugin('DebugKit');               // keep at the end in dev
+
+        // Only load DebugKit in debug mode.
+        if (Configure::read('debug')) {
+            $this->addPlugin('DebugKit');
+        }
+    }
+
+    // ADDED: New method to load command-line tools.
+    /**
+     * Setup the CLI bootstrap logic.
+     *
+     * @return void
+     */
+    protected function bootstrapCli(): void
+    {
+        $this->addPlugin('Migrations');
+        $this->addPlugin('Bake');
     }
 
     /** -----------------------------------------------------------------
-     *  Middleware: Router → Authentication → (optionally) CSRF
-     *  ----------------------------------------------------------------- */
+     * Middleware: Router → Authentication → (optionally) CSRF
+     * ----------------------------------------------------------------- */
     public function middleware(MiddlewareQueue $middlewareQueue): MiddlewareQueue
     {
         return $middlewareQueue
@@ -61,29 +82,29 @@ class Application extends BaseApplication implements AuthenticationServiceProvid
     }
 
     /** -----------------------------------------------------------------
-     *  Authentication service – maps “name” to username everywhere
-     *  ----------------------------------------------------------------- */
-  public function getAuthenticationService(
-    ServerRequestInterface $request
-): AuthenticationServiceInterface {
+     * Authentication service – maps “name” to username everywhere
+     * ----------------------------------------------------------------- */
+    public function getAuthenticationService(
+        ServerRequestInterface $request
+    ): AuthenticationServiceInterface {
 
-    $service = new AuthenticationService([
-        'unauthenticatedRedirect' => ['controller' => 'Users', 'action' => 'login'],
-        'queryParam'              => 'redirect',
-    ]);
-
-    $fields = [
-        IdentifierInterface::CREDENTIAL_USERNAME => 'name',
-        IdentifierInterface::CREDENTIAL_PASSWORD => 'password',
-    ];
-
-    $service->loadIdentifier('Authentication.Password', compact('fields'));
-    $service->loadAuthenticator('Authentication.Session');
-   $service->loadAuthenticator('Authentication.Form', [
-    'fields'   => $fields,
-    'loginUrl' => '/cakePhp/myFirstPhpCake/',                           // ← just the root path
+       $service = new AuthenticationService([
+    'unauthenticatedRedirect' => Router::url(['controller' => 'Users', 'action' => 'login'], true),
+    'queryParam'              => 'redirect',
 ]);
 
-    return $service;
-}
+        $fields = [
+            IdentifierInterface::CREDENTIAL_USERNAME => 'name',
+            IdentifierInterface::CREDENTIAL_PASSWORD => 'password',
+        ];
+
+        $service->loadIdentifier('Authentication.Password', compact('fields'));
+        $service->loadAuthenticator('Authentication.Session');
+        $service->loadAuthenticator('Authentication.Form', [
+            'fields'   => $fields,
+            'loginUrl' => '/cakePhp/myFirstPhpCake/',                    
+        ]);
+
+        return $service;
+    }
 }
